@@ -2,6 +2,8 @@ package com.bank.corebanking.controller;
 
 import com.bank.corebanking.entity.Wallet;
 import com.bank.corebanking.service.WalletService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -15,12 +17,13 @@ public class WalletController {
     }
 
     @PostMapping
-    public Wallet createWallet(@RequestBody Wallet wallet){
+    @ResponseStatus(HttpStatus.CREATED)
+    public Wallet createWallet(@Valid @RequestBody Wallet wallet) {
         return service.createWallet(wallet);
     }
 
     @GetMapping("/{walletNumber}")
-    public Wallet getWallet(@PathVariable String walletNumber){
+    public Wallet getWallet(@PathVariable String walletNumber) {
         return service.getWallet(walletNumber);
     }
 }

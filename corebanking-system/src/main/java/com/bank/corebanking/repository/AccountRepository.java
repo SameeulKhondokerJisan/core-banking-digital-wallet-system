@@ -3,7 +3,8 @@ package com.bank.corebanking.repository;
 import com.bank.corebanking.entity.Account;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface AccountRepository extends JpaRepository<Account, Long> {
+import java.util.Optional;
 
-    Account findByAccountNumber(String accountNumber);
+public interface AccountRepository extends JpaRepository<Account, Long> {
+    Optional<Account> findByAccountNumber(String accountNumber);
 }

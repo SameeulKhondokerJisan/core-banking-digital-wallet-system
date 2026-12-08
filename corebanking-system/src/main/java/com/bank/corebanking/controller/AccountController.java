@@ -3,6 +3,8 @@ package com.bank.corebanking.controller;
 import com.bank.corebanking.dto.DepositWithdrawRequest;
 import com.bank.corebanking.entity.Account;
 import com.bank.corebanking.service.AccountService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -16,21 +18,25 @@ public class AccountController {
     }
 
     @PostMapping
-    public Account createAccount(@RequestBody Account account){
+    @ResponseStatus(HttpStatus.CREATED)
+    public Account createAccount(@Valid @RequestBody Account account) {
         return service.createAccount(account);
     }
 
-    @PostMapping("/deposit")
-    public String deposit(@RequestBody DepositWithdrawRequest req){
-
-        service.deposit(req.getAccountNumber(),req.getAmount());
-        return "Deposit Successful";
+    @GetMapping("/{accountNumber}")
+    public Account getAccount(@PathVariable String accountNumber) {
+        return service.getAccount(accountNumber);
     }
 
-    @PostMapping("/withdraw")
-    public String withdraw(@RequestBody DepositWithdrawRequest req){
+    /** Adds money to an account and returns the account with its new balance. */
+    @PostMapping("/deposit")
+    public Account deposit(@Valid @RequestBody DepositWithdrawRequest req) {
+        return service.deposit(req.getAccountNumber(), req.getAmount());
+    }
 
-        service.withdraw(req.getAccountNumber(),req.getAmount());
-        return "Withdraw Successful";
+    /** Takes money out of an account and returns the account with its new balance. */
+    @PostMapping("/withdraw")
+    public Account withdraw(@Valid @RequestBody DepositWithdrawRequest req) {
+        return service.withdraw(req.getAccountNumber(), req.getAmount());
     }
 }

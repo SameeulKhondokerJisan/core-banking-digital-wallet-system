@@ -1,7 +1,11 @@
 package com.bank.corebanking.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.*;
+
+import java.math.BigDecimal;
 
 @Entity
 @Data
@@ -13,10 +17,13 @@ public class Wallet {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true)
+    @NotBlank
+    @Column(unique = true, nullable = false)
     private String walletNumber;
 
-    private double balance;
+    @PositiveOrZero
+    @Column(precision = 19, scale = 2, nullable = false)
+    private BigDecimal balance = BigDecimal.ZERO;
 
     @ManyToOne
     private Customer customer;
