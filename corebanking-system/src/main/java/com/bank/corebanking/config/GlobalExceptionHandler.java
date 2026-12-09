@@ -4,6 +4,7 @@ import com.bank.corebanking.exception.InsufficientFundsException;
 import com.bank.corebanking.exception.InvalidTransferException;
 import com.bank.corebanking.exception.NotFoundException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -49,8 +51,24 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ProblemDetail conflict(DataIntegrityViolationException ex) {
-        return problem(HttpStatus.CONFLICT, "Conflict", "A record with the same unique value already exists.");
+    public ProblemDetail integrity(DataIntegrityViolationException ex) {
+        if (isUniqueViolation(ex)) {
+            return problem(HttpStatus.CONFLICT, "Conflict", "A record with the same unique value already exists.");
+        }
+        return problem(HttpStatus.BAD_REQUEST, "Invalid data", "The request breaks a database constraint.");
+    }
+
+    /** SQLState 23505 is a unique violation in H2 and PostgreSQL; MySQL reports error 1062. */
+    private static boolean isUniqueViolation(DataIntegrityViolationException ex) {
+        if (ex instanceof DuplicateKeyException) {
+            return true;
+        }
+        for (Throwable t = ex; t != null && t.getCause() != t; t = t.getCause()) {
+            if (t instanceof SQLException sql && ("23505".equals(sql.getSQLState()) || sql.getErrorCode() == 1062)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ProblemDetail problem(HttpStatusCode status, String title, String detail) {

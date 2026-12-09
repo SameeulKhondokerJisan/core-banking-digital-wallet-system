@@ -15,6 +15,7 @@ import org.springframework.web.context.WebApplicationContext;
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -82,10 +83,14 @@ class BankingApiTests {
 
         mvc.perform(get("/transactions").param("account", "T-100"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$", hasSize(4)))
                 .andExpect(jsonPath("$[0].type").value("TRANSFER"))
                 .andExpect(jsonPath("$[1].type").value("WITHDRAWAL"))
-                .andExpect(jsonPath("$[2].type").value("DEPOSIT"));
+                .andExpect(jsonPath("$[2].type").value("DEPOSIT"))
+                .andExpect(jsonPath("$[3].type").value("OPENING_BALANCE"));
+        // An account opened with a zero balance has no opening entry.
+        mvc.perform(get("/transactions").param("account", "T-200"))
+                .andExpect(jsonPath("$", hasSize(1)));
         mvc.perform(get("/accounts/T-200")).andExpect(status().isOk());
     }
 
@@ -153,5 +158,62 @@ class BankingApiTests {
         mvc.perform(get("/customers"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].accounts").doesNotExist());
+    }
+
+    @Test
+    void openingBalanceIsRecordedInTheLedger() throws Exception {
+        createAccount("T-800", "25.50");
+        mvc.perform(get("/transactions").param("account", "T-800"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].type").value("OPENING_BALANCE"))
+                .andExpect(jsonPath("$[0].destination").value("T-800"))
+                .andExpect(jsonPath("$[0].amount", closeTo(25.5, 0.001), Double.class));
+    }
+
+    @Test
+    void amountsWithMoreThanTwoDecimalsOrHugeExponentsAreRejected() throws Exception {
+        createAccount("T-900", "100");
+        createAccount("T-901", "0");
+        postJson("/accounts/deposit", money("T-900", "1.005"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.amount").exists());
+        // Must be rejected before any arithmetic: expanding 1e999999 would take a million digits.
+        postJson("/transactions/transfer", transfer("T-900", "T-901", "1e999999"))
+                .andExpect(status().isBadRequest());
+        postJson("/accounts", """
+                {"accountNumber": "T-902", "accountType": "SAVINGS", "balance": 1.001}
+                """).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.balance").exists());
+        assertThat(balance("T-900")).isEqualByComparingTo("100");
+        assertThat(balance("T-901")).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void createRequestsCannotOverwriteAnExistingAccount() throws Exception {
+        createAccount("T-1000", "10");
+        Long existingId = accounts.findByAccountNumber("T-1000").orElseThrow().getId();
+        postJson("/accounts", """
+                {"id": %d, "accountNumber": "T-1001", "accountType": "SAVINGS", "balance": 99}
+                """.formatted(existingId)).andExpect(status().isCreated());
+        assertThat(balance("T-1000")).isEqualByComparingTo("10");
+        assertThat(balance("T-1001")).isEqualByComparingTo("99");
+        assertThat(accounts.findByAccountNumber("T-1001").orElseThrow().getId()).isNotEqualTo(existingId);
+    }
+
+    @Test
+    void overlongFieldsReturn400AndDuplicateEmailsReturn409() throws Exception {
+        postJson("/accounts", """
+                {"accountNumber": "%s", "accountType": "SAVINGS", "balance": 1}
+                """.formatted("A".repeat(65)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.accountNumber").exists());
+        String customer = """
+                {"name": "Email Test", "email": "same.address@example.com"}
+                """;
+        postJson("/customers", customer).andExpect(status().isCreated());
+        postJson("/customers", customer)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Conflict"));
     }
 }

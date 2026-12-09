@@ -22,6 +22,7 @@ public class WalletService {
 
     @Transactional
     public Wallet createWallet(Wallet wallet) {
+        wallet.setId(null);
         if (wallet.getBalance() == null) {
             wallet.setBalance(BigDecimal.ZERO);
         }

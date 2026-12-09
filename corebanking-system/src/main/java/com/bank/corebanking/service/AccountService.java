@@ -28,6 +28,8 @@ public class AccountService {
 
     @Transactional
     public Account createAccount(Account account) {
+        // An id in the request body would make save() overwrite that existing account.
+        account.setId(null);
         if (account.getBalance() == null) {
             account.setBalance(BigDecimal.ZERO);
         }
@@ -36,7 +38,12 @@ public class AccountService {
             account.setCustomer(customers.findById(id)
                     .orElseThrow(() -> new NotFoundException("Customer " + id + " not found")));
         }
-        return accounts.save(account);
+        Account saved = accounts.save(account);
+        if (saved.getBalance().signum() > 0) {
+            transactions.save(Transaction.of(Transaction.OPENING_BALANCE, null,
+                    saved.getAccountNumber(), saved.getBalance()));
+        }
+        return saved;
     }
 
     @Transactional(readOnly = true)

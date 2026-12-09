@@ -16,6 +16,8 @@ public class Transaction {
     public static final String DEPOSIT = "DEPOSIT";
     public static final String WITHDRAWAL = "WITHDRAWAL";
     public static final String TRANSFER = "TRANSFER";
+    /** The balance an account was opened with. */
+    public static final String OPENING_BALANCE = "OPENING_BALANCE";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

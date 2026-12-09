@@ -7,9 +7,9 @@ A Spring Boot REST API for customers, bank accounts, digital wallets, deposits, 
 ## Features
 
 - Customers, accounts and wallets, with unique account and wallet numbers
-- Deposits, withdrawals and transfers that check the balance and write a ledger entry
+- Deposits, withdrawals and transfers that check the balance and write a ledger entry; an account opened with money gets an `OPENING_BALANCE` entry, so the ledger adds up to the balance
 - Amounts stored as `BigDecimal` with two decimal places
-- Input checks: amounts must be at least 0.01, unknown accounts return 404, overdrafts return 422, a transfer to the same account returns 400 and a duplicate account number returns 409. Errors come back in the RFC 9457 problem format (`title`, `status`, `detail`).
+- Input checks: amounts must be at least 0.01, have at most two decimal places and stay within the `DECIMAL(19,2)` column; text fields have length limits; an `id` sent in a create request is ignored, so it cannot overwrite an existing record; unknown accounts return 404, overdrafts return 422, a transfer to the same account returns 400 and a duplicate account number or e-mail address returns 409. Errors come back in the RFC 9457 problem format (`title`, `status`, `detail`).
 - OpenAPI description and Swagger UI
 - API tests with MockMvc against an in-memory H2 database, run by GitHub Actions on every push and pull request
 
@@ -72,7 +72,7 @@ cd corebanking-system
 ./mvnw verify
 ```
 
-The tests use an in-memory H2 database, so they need no MySQL server. They cover balances after deposits, withdrawals and transfers, the ledger order, overdrafts, zero and negative amounts, unknown accounts, transfers to the same account, duplicate account numbers and customer serialisation.
+The tests use an in-memory H2 database, so they need no MySQL server. They cover balances after deposits, withdrawals and transfers, the ledger order and opening balances, overdrafts, zero, negative, over-precise and oversized amounts, unknown accounts, transfers to the same account, ids in create requests, field lengths, duplicate account numbers and e-mail addresses, and customer serialisation.
 
 ## Project structure
 
